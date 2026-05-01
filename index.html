@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Living Orb — Interactive Voice Experience</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500&display=swap" rel="stylesheet"/>
+<style>
+  :root {
+    --idle-1: #6B8CFF;
+    --idle-2: #9B6BFF;
+    --listen-1: #4DFFC4;
+    --listen-2: #00C9A7;
+    --think-1: #FFD166;
+    --think-2: #FF8C42;
+    --respond-1: #FF6B9D;
+    --respond-2: #C850C0;
+    --bg: #0A0A12;
+    --text: rgba(255,255,255,0.75);
+    --text-dim: rgba(255,255,255,0.3);
+  }
+
+  *, *::before, *::after { margin:0; padding:0; box-sizing:border-box; }
+
+  html, body {
+    width:100%; height:100%;
+    background: var(--bg);
+    font-family: 'Inter', sans-serif;
+    overflow: hidden;
+    color: var(--text);
+  }
+
+  /* Ambient background glow */
+  .bg-glow {
+    position:fixed; inset:0;
+    background: radial-gradient(ellipse 80% 60% at 50% 60%, rgba(107,140,255,0.08) 0%, transparent 70%);
+    transition: background 1.2s ease;
+    pointer-events:none;
+  }
+  body.listening .bg-glow { background: radial-gradient(ellipse 80% 60% at 50% 60%, rgba(77,255,196,0.10) 0%, transparent 70%); }
+  body.thinking  .bg-glow { background: radial-gradient(ellipse 80% 60% at 50% 60%, rgba(255,209,102,0.10) 0%, transparent 70%); }
+  body.responding .bg-glow { background: radial-gradient(ellipse 80% 60% at 50% 60%, rgba(255,107,157,0.10) 0%, transparent 70%); }
+
+  .scene {
+    width:100vw; height:100vh;
+    display:flex; flex-direction:column;
+    align-items:center; justify-content:center;
+    gap:0; position:relative;
+  }
+
+  /* ── ORB ── */
+  .orb-container {
+    position:relative;
+    width: clamp(180px, 30vw, 280px);
+    height: clamp(180px, 30vw, 280px);
+    display:flex; align-items:center; justify-content:center;
+    cursor:pointer;
+  }
+
+  /* Outer glow rings */
+  .ring {
+    position:absolute; border-radius:50%;
+    background:transparent;
+    border: 1px solid rgba(107,140,255,0.2);
+    transition: border-color 1s ease, transform 1s ease;
+  }
+  .ring-1 { width:120%; height:120%; animation: ring-breathe 4s ease-in-out infinite; }
+  .ring-2 { width:145%; height:145%; animation: ring-breathe 4s ease-in-out infinite 0.5s; opacity:0.6; }
+  .ring-3 { width:170%; height:170%; animation: ring-breathe 4s ease-in-out infinite 1s; opacity:0.3; }
+
+  body.listening .ring { border-color: rgba(77,255,196,0.3); }
+  body.thinking  .ring { border-color: rgba(255,209,102,0.3); }
+  body.responding .ring { border-color: rgba(255,107,157,0.3); }
+
+  @keyframes ring-breathe {
+    0%,100% { transform: scale(1); opacity:0.6; }
+    50%      { transform: scale(1.05); opacity:1; }
+  }
+
+  /* The orb itself */
+  .orb {
+    width:100%; height:100%;
+    border-radius:50%;
+    position:relative;
+    background: radial-gradient(circle at 38% 35%,
+      rgba(255,255,255,0.35) 0%,
+      var(--idle-1) 30%,
+      var(--idle-2) 75%,
+      rgba(20,10,40,0.8) 100%
+    );
+    box-shadow:
+      0 0 60px rgba(107,140,255,0.5),
+      0 0 120px rgba(107,140,255,0.2),
+      inset 0 -20px 40px rgba(0,0,0,0.3);
+    animation: breathe 4s ease-in-out infinite;
+    transition: background 1s ease, box-shadow 1s ease;
+  }
+
+  /* Specular highlight */
+  .orb::before {
+    content:'';
+    position:absolute;
+    top:14%; left:20%;
+    width:30%; height:20%;
+    background: rgba(255,255,255,0.5);
+    border-radius:50%;
+    filter: blur(8px);
+  }
+
+  /* State-specific orb styles */
+  body.listening .orb {
+    background: radial-gradient(circle at 38% 35%,
+      rgba(255,255,255,0.4) 0%,
+      var(--listen-1) 30%,
+      var(--listen-2) 75%,
+      rgba(0,30,20,0.8) 100%
+    );
+    box-shadow: 0 0 60px rgba(77,255,196,0.6), 0 0 120px rgba(77,255,196,0.25), inset 0 -20px 40px rgba(0,0,0,0.3);
+    animation: breathe-fast 1.5s ease-in-out infinite;
+  }
+  body.thinking .orb {
+    background: radial-gradient(circle at 38% 35%,
+      rgba(255,255,255,0.4) 0%,
+      var(--think-1) 30%,
+      var(--think-2) 75%,
+      rgba(30,15,0,0.8) 100%
+    );
+    box-shadow: 0 0 60px rgba(255,209,102,0.6), 0 0 120px rgba(255,209,102,0.25), inset 0 -20px 40px rgba(0,0,0,0.3);
+    animation: thinking-pulse 0.8s ease-in-out infinite;
+  }
+  body.responding .orb {
+    background: radial-gradient(circle at 38% 35%,
+      rgba(255,255,255,0.4) 0%,
+      var(--respond-1) 30%,
+      var(--respond-2) 75%,
+      rgba(30,0,20,0.8) 100%
+    );
+    box-shadow: 0 0 60px rgba(255,107,157,0.6), 0 0 120px rgba(255,107,157,0.25), inset 0 -20px 40px rgba(0,0,0,0.3);
+    animation: breathe-speak 0.6s ease-in-out infinite;
+  }
+
+  @keyframes breathe {
+    0%,100% { transform: scale(1); }
+    50%      { transform: scale(1.04); }
+  }
+  @keyframes breathe-fast {
+    0%,100% { transform: scale(1); }
+    50%      { transform: scale(1.07); }
+  }
+  @keyframes thinking-pulse {
+    0%,100% { transform: scale(1) rotate(0deg); }
+    25%      { transform: scale(1.03) rotate(1deg); }
+    75%      { transform: scale(0.98) rotate(-1deg); }
+  }
+  @keyframes breathe-speak {
+    0%,100% { transform: scale(1); }
+    30%      { transform: scale(1.08); }
+    60%      { transform: scale(0.97); }
+  }
+
+  /* Sound wave bars (listening) */
+  .wave-bars {
+    position:absolute;
+    bottom:-60px;
+    display:flex; gap:5px; align-items:flex-end;
+    height:32px; opacity:0;
+    transition: opacity 0.4s ease;
+  }
+  body.listening .wave-bars { opacity:1; }
+  .bar {
+    width:4px; border-radius:2px;
+    background: var(--listen-1);
+    animation: none;
+  }
+  body.listening .bar { animation: wave 0.6s ease-in-out infinite; }
+  .bar:nth-child(1) { animation-delay:0s; height:10px; }
+  .bar:nth-child(2) { animation-delay:0.1s; height:18px; }
+  .bar:nth-child(3) { animation-delay:0.2s; height:28px; }
+  .bar:nth-child(4) { animation-delay:0.15s; height:22px; }
+  .bar:nth-child(5) { animation-delay:0.05s; height:14px; }
+  .bar:nth-child(6) { animation-delay:0.25s; height:24px; }
+  .bar:nth-child(7) { animation-delay:0.1s; height:10px; }
+  @keyframes wave {
+    0%,100% { transform: scaleY(0.4); opacity:0.6; }
+    50%      { transform: scaleY(1); opacity:1; }
+  }
+
+  /* Thinking dots */
+  .think-dots {
+    position:absolute;
+    bottom:-56px;
+    display:flex; gap:8px; align-items:center;
+    opacity:0; transition: opacity 0.4s ease;
+  }
+  body.thinking .think-dots { opacity:1; }
+  .dot {
+    width:8px; height:8px; border-radius:50%;
+    background: var(--think-1);
+    animation: none;
+  }
+  body.thinking .dot { animation: dot-bounce 1s ease-in-out infinite; }
+  .dot:nth-child(2) { animation-delay:0.2s; }
+  .dot:nth-child(3) { animation-delay:0.4s; }
+  @keyframes dot-bounce {
+    0%,100% { transform:translateY(0); opacity:0.4; }
+    50%      { transform:translateY(-10px); opacity:1; }
+  }
+
+  /* ── STATE LABEL ── */
+  .state-label {
+    margin-top: 80px;
+    font-size:13px; font-weight:500;
+    letter-spacing:0.2em; text-transform:uppercase;
+    color: var(--text-dim);
+    transition: color 0.6s ease, opacity 0.6s ease;
+    min-height:20px;
+  }
+
+  /* ── MESSAGE / TRANSCRIPT ── */
+  .message-area {
+    margin-top:20px;
+    max-width:420px; width:90%;
+    text-align:center;
+    font-size:15px; font-weight:300;
+    color: var(--text);
+    line-height:1.7;
+    min-height:48px;
+    transition: opacity 0.5s ease;
+    opacity:0.8;
+  }
+
+  /* ── STATE CONTROLS ── */
+  .controls {
+    position:fixed;
+    bottom:36px; left:50%;
+    transform:translateX(-50%);
+    display:flex; gap:10px;
+    flex-wrap:wrap; justify-content:center;
+  }
+  .state-btn {
+    background:rgba(255,255,255,0.06);
+    border:1px solid rgba(255,255,255,0.12);
+    color:rgba(255,255,255,0.6);
+    font-family:'Inter', sans-serif;
+    font-size:12px; font-weight:500;
+    letter-spacing:0.08em; text-transform:uppercase;
+    padding:9px 20px; border-radius:50px;
+    cursor:pointer;
+    transition:all 0.25s;
+  }
+  .state-btn:hover, .state-btn.active {
+    background:rgba(255,255,255,0.12);
+    border-color:rgba(255,255,255,0.3);
+    color:white;
+  }
+  .state-btn[data-state="idle"].active     { border-color:var(--idle-1);    color:var(--idle-1); }
+  .state-btn[data-state="listening"].active { border-color:var(--listen-1); color:var(--listen-1); }
+  .state-btn[data-state="thinking"].active  { border-color:var(--think-1);  color:var(--think-1); }
+  .state-btn[data-state="responding"].active { border-color:var(--respond-1); color:var(--respond-1); }
+
+  /* ── VOICEFLOW BADGE ── */
+  .vf-badge {
+    position:fixed;
+    top:24px; right:24px;
+    background:rgba(255,255,255,0.05);
+    border:1px solid rgba(255,255,255,0.1);
+    border-radius:8px;
+    padding:8px 14px;
+    font-size:11px;
+    color:rgba(255,255,255,0.35);
+    letter-spacing:0.05em;
+  }
+
+  /* ── CLICK HINT ── */
+  .hint {
+    position:fixed;
+    top:24px; left:50%;
+    transform:translateX(-50%);
+    font-size:11px;
+    color:rgba(255,255,255,0.2);
+    letter-spacing:0.08em;
+    text-transform:uppercase;
+  }
+</style>
+</head>
+<body class="idle">
+
+<div class="bg-glow"></div>
+
+<div class="hint">Click orb or use controls below</div>
+
+<div class="vf-badge">⚡ Voiceflow Ready</div>
+
+<div class="scene">
+  <div class="orb-container" id="orbContainer" onclick="cycleState()">
+    <div class="ring ring-3"></div>
+    <div class="ring ring-2"></div>
+    <div class="ring ring-1"></div>
+    <div class="orb"></div>
+
+    <!-- Listening indicator -->
+    <div class="wave-bars">
+      <div class="bar"></div><div class="bar"></div><div class="bar"></div>
+      <div class="bar"></div><div class="bar"></div><div class="bar"></div>
+      <div class="bar"></div>
+    </div>
+
+    <!-- Thinking indicator -->
+    <div class="think-dots">
+      <div class="dot"></div><div class="dot"></div><div class="dot"></div>
+    </div>
+  </div>
+
+  <div class="state-label" id="stateLabel">Idle</div>
+  <div class="message-area" id="messageArea">Click the orb or tap a state below to experience the interaction</div>
+</div>
+
+<!-- State controls -->
+<div class="controls">
+  <button class="state-btn active" data-state="idle"      onclick="setState('idle')">⬤ Idle</button>
+  <button class="state-btn"        data-state="listening" onclick="setState('listening')">🎙 Listening</button>
+  <button class="state-btn"        data-state="thinking"  onclick="setState('thinking')">⟳ Thinking</button>
+  <button class="state-btn"        data-state="responding" onclick="setState('responding')">◈ Responding</button>
+</div>
+
+<script>
+const states = ['idle','listening','thinking','responding'];
+const labels = {
+  idle:       'Idle',
+  listening:  'Listening',
+  thinking:   'Thinking…',
+  responding: 'Responding'
+};
+const messages = {
+  idle:       'I\'m here whenever you\'re ready. Just speak or tap to begin.',
+  listening:  'I\'m listening… take your time.',
+  thinking:   'Let me think about that for a moment…',
+  responding: 'Here\'s what I found for you. Would you like me to go deeper?'
+};
+
+let currentState = 'idle';
+let stateIdx = 0;
+
+function setState(state) {
+  document.body.classList.remove(...states);
+  document.body.classList.add(state);
+  currentState = state;
+
+  document.getElementById('stateLabel').textContent = labels[state];
+  document.getElementById('messageArea').style.opacity = '0';
+  setTimeout(() => {
+    document.getElementById('messageArea').textContent = messages[state];
+    document.getElementById('messageArea').style.opacity = '0.8';
+  }, 300);
+
+  document.querySelectorAll('.state-btn').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.state === state);
+  });
+}
+
+function cycleState() {
+  stateIdx = (stateIdx + 1) % states.length;
+  setState(states[stateIdx]);
+}
+
+// Auto-demo cycle on load
+let autoCycle = setTimeout(() => {
+  let i = 0;
+  const demo = setInterval(() => {
+    i++;
+    if (i >= states.length) { clearInterval(demo); return; }
+    setState(states[i]);
+  }, 2500);
+}, 1500);
+</script>
+</body>
+</html>
